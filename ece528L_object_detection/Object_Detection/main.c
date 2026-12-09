@@ -18,7 +18,7 @@
  */
 
 #include <stdint.h>
-#include <math.h>
+#include <stdio.h>
 #include "msp.h"
 #include "inc/Clock.h"
 #include "inc/CortexM.h"
@@ -30,11 +30,16 @@
 #include "inc/LPF.h"
 #include "inc/Analog_Distance_Sensors.h"
 
-#define CONTROLLER_1    1
-//#define CONTROLLER_2    1
+//#define CONTROLLER_1    1
+#define CONTROLLER_2    1
 //#define CONTROLLER_3    1
 
-#define DEBUG_ACTIVE    1
+// Uncomment to print distances without running the motors.
+//#define DEBUG_ACTIVE    1
+
+#if (defined(CONTROLLER_1) + defined(CONTROLLER_2) + defined(CONTROLLER_3)) != 1
+#error "Define exactly one controller."
+#endif
 
 // Initialize constant distance values (in mm)
 #define TOO_CLOSE_DISTANCE  200
@@ -46,6 +51,8 @@
 #define PWM_SWING           1000
 #define PWM_MIN             (PWM_NOMINAL - PWM_SWING)
 #define PWM_MAX             (PWM_NOMINAL + PWM_SWING)
+#define PWM_SLOW_MIN        600
+#define PWM_SLOW_MAX        1500
 
 // Declare global variables used to store filtered distance values from the Analog Distance Sensor
 uint32_t Filtered_Distance_Left;
@@ -53,9 +60,9 @@ uint32_t Filtered_Distance_Center;
 uint32_t Filtered_Distance_Right;
 
 // Declare global variables used to store converted distance values from the Analog Distance Sensor
-int32_t Converted_Distance_Left;
-int32_t Converted_Distance_Center;
-int32_t Converted_Distance_Right;
+volatile int32_t Converted_Distance_Left;
+volatile int32_t Converted_Distance_Center;
+volatile int32_t Converted_Distance_Right;
 
 // Declare global variable used to store the amount of error
 int32_t Error;
@@ -67,8 +74,8 @@ int32_t Kp = 4;
 int32_t Set_Point = 250;
 
 // Declare global variables used to update PWM duty cycle values for the motors
-uint16_t Duty_Cycle_Left;
-uint16_t Duty_Cycle_Right;
+int32_t Duty_Cycle_Left;
+int32_t Duty_Cycle_Right;
 
 /**
  * @brief This function enables ADC14 and samples the three Analog Distance Sensors.
@@ -108,7 +115,8 @@ void Sample_Analog_Distance_Sensor()
  *
  * This function calculates the error between the measured distances of the left and right sensors
  * and adjusts the motor duty cycles to maintain a desired distance. It also ensures that the
- * duty cycles remain within the defined range. It is used to drive along walls in a track.
+ * duty cycles remain within the defined range before conversion to motor PWM values.
+ * Signed arithmetic prevents negative corrections from wrapping. Used for wall following.
  *
  * @param None
  *
@@ -163,29 +171,96 @@ void Controller_1()
 }
 
 /**
- * @brief
- *
- * @param None
- *
- * @return None
+ * @brief Clamp a signed PWM command before passing it to the motor driver.
+ * @param duty Requested PWM timer counts.
+ * @return PWM timer counts between zero and PWM_SLOW_MAX.
  */
-void Controller_2()
+static uint16_t Slow_Duty(int32_t duty)
 {
-    // Your implementation goes here
-
+    if (duty < 0) return 0;
+    if (duty > PWM_SLOW_MAX) return PWM_SLOW_MAX;
+    return (uint16_t)duty;
 }
 
 /**
- * @brief
+ * @brief Follow an object detected within 400 mm by any front-facing sensor.
  *
+ * Stop at 250 mm or when no sensor detects an object within 400 mm.
+ * Otherwise approach slowly, steering toward the nearer side reading.
+ * Untracked side readings are capped at 400 mm to bound steering error.
+ * DEBUG_ACTIVE suppresses motor commands.
  * @param None
- *
  * @return None
  */
-void Controller_3()
+void Controller_2(void)
 {
-    // Your implementation goes here
+    int32_t left = Converted_Distance_Left;
+    int32_t center = Converted_Distance_Center;
+    int32_t right = Converted_Distance_Right;
+    int32_t nearest = center;
+    int32_t speed;
+    int32_t steering;
 
+    if (left < nearest) nearest = left;
+    if (right < nearest) nearest = right;
+    if (nearest <= DESIRED_DISTANCE || nearest >= TOO_FAR_DISTANCE)
+    {
+        Duty_Cycle_Left = 0;
+        Duty_Cycle_Right = 0;
+#ifndef DEBUG_ACTIVE
+        Motor_Stop();
+#endif
+        return;
+    }
+
+    if (left > TOO_FAR_DISTANCE) left = TOO_FAR_DISTANCE;
+    if (right > TOO_FAR_DISTANCE) right = TOO_FAR_DISTANCE;
+    speed = PWM_SLOW_MIN + Kp * (nearest - DESIRED_DISTANCE);
+    steering = Kp * (right - left);
+    Duty_Cycle_Left = Slow_Duty(speed - steering);
+    Duty_Cycle_Right = Slow_Duty(speed + steering);
+#ifndef DEBUG_ACTIVE
+    Motor_Forward(Duty_Cycle_Left, Duty_Cycle_Right);
+#endif
+}
+
+/**
+ * @brief Reverse slowly when any front-facing sensor detects less than 200 mm.
+ *
+ * Continue reversing until all three readings reach at least 250 mm, then
+ * stop. This hysteresis avoids repeated starts at the 200 mm threshold.
+ * DEBUG_ACTIVE suppresses motor commands.
+ * @param None
+ * @return None
+ */
+void Controller_3(void)
+{
+    static uint8_t reversing = 0;
+    int32_t nearest = Converted_Distance_Center;
+    int32_t left = Converted_Distance_Left;
+    int32_t right = Converted_Distance_Right;
+
+    if (left < nearest) nearest = left;
+    if (right < nearest) nearest = right;
+    if (nearest < TOO_CLOSE_DISTANCE) reversing = 1;
+    else if (nearest >= DESIRED_DISTANCE) reversing = 0;
+
+    if (reversing)
+    {
+        Duty_Cycle_Left = Slow_Duty(PWM_SLOW_MIN + Kp * (DESIRED_DISTANCE - nearest));
+        Duty_Cycle_Right = Duty_Cycle_Left;
+#ifndef DEBUG_ACTIVE
+        Motor_Backward(Duty_Cycle_Left, Duty_Cycle_Right);
+#endif
+    }
+    else
+    {
+        Duty_Cycle_Left = 0;
+        Duty_Cycle_Right = 0;
+#ifndef DEBUG_ACTIVE
+        Motor_Stop();
+#endif
+    }
 }
 
 
@@ -201,26 +276,12 @@ void Controller_3()
  */
 void SysTick_Handler(void)
 {
-#if defined CONTROLLER_1
-
+#if defined(CONTROLLER_1)
     Controller_1();
-
-#elif defined CONTROLLER_2
-    #if defined CONTROLLER_1 || CONTROLLER_3
-        #error "Only CONTROLLER_1, CONTROLLER_2, or CONTROLLER_3 can be active at the same time."
-    #endif
-
-    // Your function for Task 1 goes here (Controller_2)
-
-#elif defined CONTROLLER_3
-    #if defined CONTROLLER_1 || CONTROLLER_2
-#error "Only CONTROLLER_1, CONTROLLER_2, or CONTROLLER_3 can be active at the same time."
-    #endif
-
-    // Your function for Task 2 goes here (Controller_3)
-
-#else
-    #error "Define either one of the options: CONTROLLER_1, CONTROLLER_2, or CONTROLLER_3."
+#elif defined(CONTROLLER_2)
+    Controller_2();
+#elif defined(CONTROLLER_3)
+    Controller_3();
 #endif
 }
 
@@ -239,6 +300,10 @@ void Timer_A1_Periodic_Task(void)
     Sample_Analog_Distance_Sensor();
 }
 
+/**
+ * @brief Initialize sensors, filters and motors before enabling periodic control.
+ * @return Does not return.
+ */
 int main(void)
 {
     // Declare local variables for the Sharp GP2Y0A21YK0F Analog Distance Sensors
@@ -274,6 +339,9 @@ int main(void)
     LPF_Init2(Raw_A14, 64);
     LPF_Init3(Raw_A16, 64);
 
+    // Publish initial distances before either periodic interrupt can run.
+    Sample_Analog_Distance_Sensor();
+
     // Initialize SysTick periodic interrupt with a rate of 100 Hz
     SysTick_Interrupt_Init(SYSTICK_INT_NUM_CLK_CYCLES, SYSTICK_INT_PRIORITY);
 
@@ -286,7 +354,9 @@ int main(void)
     while(1)
     {
 #ifdef DEBUG_ACTIVE
-        printf("Left: %d mm | Center: %d mm | Right: %d mm\n", Converted_Distance_Left, Converted_Distance_Center, Converted_Distance_Right);
+        printf("Left: %ld mm | Center: %ld mm | Right: %ld mm\n",
+               (long)Converted_Distance_Left, (long)Converted_Distance_Center,
+               (long)Converted_Distance_Right);
         Clock_Delay1us(500);
 #endif
     }
