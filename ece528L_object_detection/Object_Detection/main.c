@@ -3,7 +3,7 @@
  * @brief Main source code for the ADC program.
  *
  * This file contains the main entry point for the ADC program.
- * The main controller (Controller_1) demonstrates a Wall Follower robot that explores a simple maze.
+ * The active controller (Controller_2) slows near obstacles and cruises when clear.
  *
  * It interfaces the following peripherals using the ADC14 module to demonstrate object detection:
  *  - Three Sharp GP2Y0A21YK0F Analog Distance Sensor (10-80cm)
@@ -13,7 +13,7 @@
  *  - Timer A0: Used to generate PWM signals that will be used to drive the DC motors
  *  - Timer A1: Used to generate periodic interrupts at a specified rate (2 kHz)
  *
- * @author
+ * @author Feranmi Falodun, Brendan Tran
  *
  */
 
@@ -183,14 +183,13 @@ static uint16_t Slow_Duty(int32_t duty)
 }
 
 /**
- * @brief Follow an object detected within 400 mm by any front-facing sensor.
+ * @brief Drive straight, slowing as the nearest IR obstacle approaches.
  *
- * Stop at 250 mm or when no sensor detects an object within 400 mm.
- * Otherwise approach slowly, steering toward the nearer side reading.
- * Untracked side readings are capped at 400 mm to bound steering error.
+ * Stop at or below 250 mm. Between 250 and 400 mm, increase the PWM
+ * command linearly from PWM_SLOW_MIN toward PWM_NOMINAL as clearance
+ * increases. At or above 400 mm, cruise at PWM_NOMINAL.
+ * All three sensors participate; the nearest reading determines speed.
  * DEBUG_ACTIVE suppresses motor commands.
- * @param None
- * @return None
  */
 void Controller_2(void)
 {
@@ -199,11 +198,10 @@ void Controller_2(void)
     int32_t right = Converted_Distance_Right;
     int32_t nearest = center;
     int32_t speed;
-    int32_t steering;
 
     if (left < nearest) nearest = left;
     if (right < nearest) nearest = right;
-    if (nearest <= DESIRED_DISTANCE || nearest >= TOO_FAR_DISTANCE)
+    if (nearest <= DESIRED_DISTANCE)
     {
         Duty_Cycle_Left = 0;
         Duty_Cycle_Right = 0;
@@ -213,14 +211,20 @@ void Controller_2(void)
         return;
     }
 
-    if (left > TOO_FAR_DISTANCE) left = TOO_FAR_DISTANCE;
-    if (right > TOO_FAR_DISTANCE) right = TOO_FAR_DISTANCE;
-    speed = PWM_SLOW_MIN + Kp * (nearest - DESIRED_DISTANCE);
-    steering = Kp * (right - left);
-    Duty_Cycle_Left = Slow_Duty(speed - steering);
-    Duty_Cycle_Right = Slow_Duty(speed + steering);
+    if (nearest >= TOO_FAR_DISTANCE)
+    {
+        speed = PWM_NOMINAL;
+    }
+    else
+    {
+        speed = PWM_SLOW_MIN
+              + (PWM_NOMINAL - PWM_SLOW_MIN) * (nearest - DESIRED_DISTANCE)
+              / (TOO_FAR_DISTANCE - DESIRED_DISTANCE);
+    }
+    Duty_Cycle_Left = speed;
+    Duty_Cycle_Right = speed;
 #ifndef DEBUG_ACTIVE
-    Motor_Forward(Duty_Cycle_Left, Duty_Cycle_Right);
+    Motor_Forward((uint16_t)Duty_Cycle_Left, (uint16_t)Duty_Cycle_Right);
 #endif
 }
 
