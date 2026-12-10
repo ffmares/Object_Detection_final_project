@@ -34,7 +34,10 @@
 #define CONTROLLER_2    1
 //#define CONTROLLER_3    1
 
-// Uncomment to print distances without running the motors.
+// Print ADC counts and distances over UART while normal control continues.
+#define ADC_TELEMETRY_ACTIVE 1
+
+// Uncomment to suppress motor commands during bench testing.
 //#define DEBUG_ACTIVE    1
 
 #if (defined(CONTROLLER_1) + defined(CONTROLLER_2) + defined(CONTROLLER_3)) != 1
@@ -53,6 +56,11 @@
 #define PWM_MAX             (PWM_NOMINAL + PWM_SWING)
 #define PWM_SLOW_MIN        600
 #define PWM_SLOW_MAX        1500
+
+// Latest raw 14-bit ADC counts, published by the sampling interrupt.
+volatile uint32_t Raw_ADC_Left;
+volatile uint32_t Raw_ADC_Center;
+volatile uint32_t Raw_ADC_Right;
 
 // Declare global variables used to store filtered distance values from the Analog Distance Sensor
 uint32_t Filtered_Distance_Left;
@@ -98,6 +106,10 @@ void Sample_Analog_Distance_Sensor()
 
     // Start conversion of Analog Distance Sensor raw values
     Analog_Distance_Sensor_Start_Conversion(&Raw_A17, &Raw_A14, &Raw_A16);
+
+    Raw_ADC_Left = Raw_A16;
+    Raw_ADC_Center = Raw_A14;
+    Raw_ADC_Right = Raw_A17;
 
     // Apply low-pass filter to raw values
     Filtered_Distance_Right = LPF_Calc(Raw_A17);
@@ -357,11 +369,28 @@ int main(void)
 
     while(1)
     {
-#ifdef DEBUG_ACTIVE
-        printf("Left: %ld mm | Center: %ld mm | Right: %ld mm\n",
-               (long)Converted_Distance_Left, (long)Converted_Distance_Center,
-               (long)Converted_Distance_Right);
-        Clock_Delay1us(500);
+#if defined(ADC_TELEMETRY_ACTIVE) || defined(DEBUG_ACTIVE)
+        uint32_t raw_left, raw_center, raw_right;
+        int32_t distance_left, distance_center, distance_right;
+
+        // This foreground loop runs with interrupts enabled. Copy one complete
+        // sample before printing; never block UART output inside an ISR.
+        DisableInterrupts();
+        raw_left = Raw_ADC_Left;
+        raw_center = Raw_ADC_Center;
+        raw_right = Raw_ADC_Right;
+        distance_left = Converted_Distance_Left;
+        distance_center = Converted_Distance_Center;
+        distance_right = Converted_Distance_Right;
+        EnableInterrupts();
+
+        printf("ADC raw L(A16)=%lu C(A14)=%lu R(A17)=%lu | "
+               "Distance mm L=%ld C=%ld R=%ld\n",
+               (unsigned long)raw_left, (unsigned long)raw_center,
+               (unsigned long)raw_right, (long)distance_left,
+               (long)distance_center, (long)distance_right);
+        // Print a snapshot about ten times per second, not every ADC sample.
+        Clock_Delay1ms(100);
 #endif
     }
 }
