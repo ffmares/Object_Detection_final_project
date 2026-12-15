@@ -6,9 +6,9 @@
 ## Object Detection Lab
 This final project introduces an Object Detection algorithm with an emphasis on learning about Analog-to-Digital Conversion (ADC). We will demonstrate this final project on the LaunchPad, which serves as the brain for analog peripheral devices, such as the Sharp GP2Y0A21YK0F Analog Distance Sensors.
 
-This project interfaces the analog sensors with the Precision ADC module, where the 14-bit analog-to-digital coverter module uses the ADC14 registers.
+This project interfaces the analog sensors with the Precision ADC module, where the 14-bit analog-to-digital converter module uses the ADC14 registers.
 
-The Sharp GP2Y0A21YK0F Analog Distance Sensors is a distance measuring sensor unit, which outputs a voltage value that the Precision ADC module uses to convert into 14-bit data. The analog senors have a detection range of 10-80cm, and contains an operation voltage between 4.5-5.5V.
+The Sharp GP2Y0A21YK0F Analog Distance Sensors is a distance measuring sensor unit, which outputs a voltage value that the Precision ADC module uses to convert into 14-bit data. The analog sensors have a detection range of 10-80cm, and contains an operation voltage between 4.5-5.5V.
 
 By the completion of this project, we were able to:
 * Configure the Precision ADC module, in order to convert analog signals to 14-bit data values.
@@ -25,7 +25,7 @@ robot
 
 ![block diagram](images/block_diagram.png)
 
-### Pinnout
+### Pinout
 | Component Signal | MSP432 LaunchPad Pin |
 | ----------- | ----------- |
 |Left IR sensor VOUT (A16) | P9.1 |
@@ -40,7 +40,7 @@ robot
 | MSP432 Launch Pad | 1 | Texas Instruments |
 | USB-A to Micro-USB Cable | 1 | N/A |
 | TI-RSLK MAX Chassis  | 1 | Pololu |
-| Sharp GP2Y0A21YK0F Analog Distance Sensors | 3 | Polulu |
+| Sharp GP2Y0A21YK0F Analog Distance Sensors | 3 | Pololu |
 
 ### Analysis and Results
 This is the terminal outputs that demonstrates the raw ADC outputs, given the left, center, and right sensors (LHS) & the ADC outputs after conversion demonstrated in mm (RHS)
