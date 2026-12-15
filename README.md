@@ -24,10 +24,19 @@ This is the algorithmic block diagram for the autonomous object detection
 robot
 
 ![block diagram](images/block_diagram.png)
+
+### Pinnout
+| Component Signal | MSP432 LaunchPad Pin |
+| ----------- | ----------- |
+|Left IR sensor VOUT (A16) | P9.1 |
+|Center IR sensor VOUT (A14) | P6.1 |
+|Right IR sensor VOUT (A17) | P9.0 |
+|All three IR sensors VCC | 5V |
+|All three IR sensors GND | GND |
+
 ### Components Used
 | Description | Quantity | Manufacturer |
 | ----------- | -------- | ------------ |
-| Description | Quantity | Manufacturer |
 | MSP432 Launch Pad | 1 | Texas Instruments |
 | USB-A to Micro-USB Cable | 1 | N/A |
 | TI-RSLK MAX Chassis  | 1 | Pololu |
