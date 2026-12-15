@@ -19,6 +19,11 @@ By the completion of this project, we were able to:
 
 * Verify the correctness of the code, by using terminal outputs and environmental testing for efficient and correct output results.
 
+### Block Diagram
+This is the algorithmic block diagram for the autonomous object detection 
+robot
+
+![block diagram](images/block_diagram.png)
 ### Components Used
 | Description | Quantity | Manufacturer |
 | ----------- | -------- | ------------ |
@@ -43,10 +48,26 @@ https://www.youtube.com/shorts/wQ1hSP6J590
 | Lab Report Contributions| Group Member | Implementation Contributions | Group Member |
 | ---- | ------------ | ------- | ------- |
 |Overview | Feranmi | Source Code | Brendan & Feranmi |
-| Components Used | N/A | Robot Demonstration | Brendan & Feranmi |
-| Analysis and Results | Brendan | Terminal Outputs | Feranmi |
+| Components Used | N/A | Robot Demonstration | Feranmi |
+| Analysis and Results | Feranmi | Terminal Outputs | Feranmi |
 | Known Issues and Limitations | Brendan | References | Feranmi |
-| Author Contribution | Feranmi |
+| Author Contribution | Feranmi | System Architecture | Brendan 
+
+### References
+[1] Texas Instruments, MSP432P401R SimpleLink Microcontroller LaunchPad Development Kit (MSP-EXP432P401R) User’s Guide, SLAU597F, rev. F, Mar. 2018. Accessed: Oct. 9, 2026. [Online]. Available: LaunchPad user’s guide.
+
+[2] Texas Instruments, Texas Instruments Robotics System Learning Kit User Guide, SEKP166, 2019. Accessed: Oct. 9, 2026. [Online]. Available: TI-RSLK MAX user guide.
+
+[3] Pololu Corporation, "Distance Measuring Sensor Unit
+Measuring distance: 10 to 80 cm Analog output type" schematic diagram, Accessed: Dec. 14. 2026. [Online]. Available: GP2Y0A21YK0F schematic.
+
+[4] Texas Instruments, Code Composer Studio User’s Guide, ver. 20.2.0. Accessed: Oct. 9, 2026. [Online]. Available: Code Composer Studio documentation.
+
+[5] Microsoft, “Documentation for Visual Studio Code.” Accessed: Oct. 9, 2026. [Online]. Available: Visual Studio Code documentation.
+
+[6] Keysight Technologies, Keysight InfiniiVision 1200 X-Series and EDUX1052A/G Oscilloscopes User’s Guide, 3rd ed., manual no. N2137-97015, Jan. 2020. Accessed: Oct. 9, 2026. [Online]. Available: Oscilloscope user’s guide.
+
+[7] Texas Instruments, “Debounce a switch,” application brief SCEA094, Oct. 2020. Accessed: Oct. 9, 2026. [Online]. Available: Debounce a switch.
 
 * Pololu Gearmotor with Encoder - [Product Link](https://www.pololu.com/product/3675)
 * Three Sharp GP2Y0A21YK0F Analog Distance Sensors (10 - 80 cm) - [Product Link](https://www.pololu.com/product/136)
