@@ -3,7 +3,7 @@
 
 **Department of Electrical and Computer Engineering**
 
-## Object Detection Lab
+## Object Detection Final Project
 This final project introduces an Object Detection algorithm with an emphasis on learning about Analog-to-Digital Conversion (ADC). We will demonstrate this final project on the LaunchPad, which serves as the brain for analog peripheral devices, such as the Sharp GP2Y0A21YK0F Analog Distance Sensors.
 
 This project interfaces the analog sensors with the Precision ADC module, where the 14-bit analog-to-digital converter module uses the ADC14 registers.
